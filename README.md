@@ -17,7 +17,7 @@ docker compose up --build
 
 Запуск без Docker описан в [CLAUDE.md](CLAUDE.md).
 
-> Разработка и все проверки шли на Windows без Docker, с PostgreSQL 16. Сборка через `docker compose` ещё ни разу не запускалась.
+> Разработка шла на Windows без Docker, с PostgreSQL 16. Сборка через `docker compose` проверена отдельно на Linux: сервисы поднимаются, тесты и демо-скрипты проходят.
 
 ## Сценарий проверки
 
