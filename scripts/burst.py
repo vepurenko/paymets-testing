@@ -48,7 +48,10 @@ async def main() -> None:
             raise SystemExit("ОШИБКА: API не ответил за 60 попыток")
 
         async def credited(topup_id: str) -> bool:
-            topup = (await http.get(f"{APIS[0]}/api/topups/{topup_id}")).json()
+            try:
+                topup = (await http.get(f"{APIS[0]}/api/topups/{topup_id}")).json()
+            except httpx.TransportError:
+                return False
             return topup.get("status") == "credited"
 
         before = await balance()

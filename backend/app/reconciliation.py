@@ -106,6 +106,7 @@ async def _process_page(operations: list[OperatorPayment], counts: dict[str, int
             )
         )
         settled = {payment_id: status for payment_id, status in rows}
+    unmatched = []
     for operation in operations:
         status = settled.get(operation.id)
         if status == "credited" or (status == "failed" and operation.status == "failed"):
@@ -122,8 +123,10 @@ async def _process_page(operations: list[OperatorPayment], counts: dict[str, int
             counts["recovered_count"] += 1
             log.info("reconciliation: recovered %s", operation.id)
         elif result in (UNKNOWN_OPERATION, MISMATCH):
-            counts["unmatched_count"] += 1
-            log.warning("reconciliation: %s for operation %s", result, operation.id)
+            unmatched.append(f"{operation.id} ({result})")
+    if unmatched:
+        counts["unmatched_count"] += len(unmatched)
+        log.warning("reconciliation: not matched: %s", ", ".join(unmatched))
 
 
 async def _close_never_created(started_at: datetime) -> None:
