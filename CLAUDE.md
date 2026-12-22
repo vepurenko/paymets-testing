@@ -17,6 +17,14 @@
 - Миграции: `docker compose run --rm backend alembic upgrade head`
 - Демо-проверки: `scripts/check_race.sh`, `scripts/check_lost_webhook.sh`
 
+### Без Docker (Windows, Git Bash)
+- PostgreSQL 16 лежит в `$LOCALAPPDATA/payments-recon`, запуск оттуда: `pgsql/bin/pg_ctl.exe -D data -l pg.log -w start`
+- Окружение: `uv venv --python 3.12 .venv`, затем `uv pip install -r backend/requirements.txt -r mock-operator/requirements.txt`
+- Адреса и пароли читаются из `.env` в корне (образец — `.env.example`). Перед запуском: `export PYTHONUTF8=1`
+- `python` в PATH — заглушка Microsoft Store и зависает, всегда используй `../.venv/Scripts/python.exe`
+- Из `backend/`: `-m alembic upgrade head`, `-m uvicorn app.main:app --port 8000 --workers 2`, `-m app.reconciler`, `-m pytest -q`
+- Из `mock-operator/`: `-m uvicorn main:app --port 8001`
+
 ## Инварианты денег (нарушать нельзя)
 1. Суммы — только целые центы (`BIGINT amount_cents`). Никаких float и Decimal в API и базе. Валюта одна: USD.
 2. Источник правды — журнал операций `ledger_entries` (append-only, записи не меняются и не удаляются).
