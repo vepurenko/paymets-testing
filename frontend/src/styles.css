@@ -1,0 +1,242 @@
+/* Сберегательная книжка: гербовая бумага, чернила, строки операций и маркер на найденных сверкой. */
+:root {
+  --paper: #e3ecef;
+  --sheet: #f8fbfb;
+  --ink: #17344f;
+  --ink-soft: #4a647a;
+  --line: #b9cdd6;
+  --plus: #0a6b4d;
+  --minus: #97283f;
+  --marker: #ffdf6b;
+  --figures: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+.book {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+.balance-label,
+.balance {
+  margin: 0;
+}
+
+.balance {
+  font: 600 clamp(2.75rem, 11vw, 4.75rem) / 1.05 var(--figures);
+  font-variant-numeric: tabular-nums;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 1.5rem;
+}
+
+nav a {
+  padding: 0.6rem 1.1rem;
+  border-radius: 0.6rem 0.6rem 0 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+nav a[aria-current] {
+  background: var(--sheet);
+  font-weight: 600;
+}
+
+main {
+  min-height: 24rem;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  border-radius: 0 0.6rem 0.6rem 0.6rem;
+  background: var(--sheet);
+}
+
+h1,
+h2 {
+  margin: 0 0 1rem;
+  font-family: var(--figures);
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+.scroll + h2,
+.empty + h2 {
+  margin-top: 2.5rem;
+}
+
+.lead {
+  max-width: 60ch;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  font: 600 2.25rem/1.2 var(--figures);
+}
+
+input {
+  width: 6.5em;
+  padding: 0.1em 0;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--minus);
+}
+
+button {
+  padding: 0.7rem 1.4rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--ink);
+  color: var(--sheet);
+  font: 600 1rem/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #0d2438;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.error {
+  min-height: 1.5rem;
+  color: var(--minus);
+}
+
+.result {
+  min-height: 1.5rem;
+  font-weight: 600;
+}
+
+.notice {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  background: var(--marker);
+}
+
+.receipt {
+  max-width: 30rem;
+  margin-top: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-left: 6px solid var(--ink-soft);
+  background: var(--paper);
+}
+
+.receipt.credited {
+  border-color: var(--plus);
+}
+
+.receipt.failed,
+.receipt.needs_review {
+  border-color: var(--minus);
+}
+
+.receipt h2,
+.receipt p {
+  margin: 0;
+}
+
+.receipt-amount {
+  font: 600 2rem/1.4 var(--figures);
+}
+
+mark {
+  padding: 0.1em 0.35em;
+  background: var(--marker);
+  color: inherit;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.6rem 1rem 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.plus {
+  color: var(--plus);
+}
+
+.minus {
+  color: var(--minus);
+}
+
+@media (max-width: 40rem) {
+  nav {
+    gap: 0;
+  }
+
+  nav a {
+    padding: 0.6rem 0.55rem;
+  }
+
+  table {
+    font-size: 0.875rem;
+  }
+
+  th,
+  td {
+    padding-right: 0.6rem;
+    white-space: normal;
+  }
+}
