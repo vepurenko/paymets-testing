@@ -2,12 +2,18 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Header
+from fastapi import Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 MAX_AMOUNT_CENTS = 1_000_000
 
 IdempotencyKey = Annotated[uuid.UUID, Header(alias="Idempotency-Key")]
+
+
+def key_reused() -> HTTPException:
+    return HTTPException(
+        409, {"code": "idempotency_key_reused", "message": "Ключ использован с другой суммой"}
+    )
 
 
 class TopupIn(BaseModel):
@@ -24,6 +30,10 @@ class TopupOut(BaseModel):
     recovered_by_reconciliation: bool
     created_at: datetime
     credited_at: datetime | None
+
+
+class OrderIn(BaseModel):
+    amount_cents: StrictInt = Field(ge=1, le=MAX_AMOUNT_CENTS)
 
 
 class OrderOut(BaseModel):

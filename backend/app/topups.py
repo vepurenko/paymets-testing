@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app import operator_client
 from app.db import Session
 from app.models import DEMO_ACCOUNT_ID, Topup
-from app.schemas import IdempotencyKey, TopupIn, TopupOut
+from app.schemas import IdempotencyKey, TopupIn, TopupOut, key_reused
 
 log = logging.getLogger("shop.topups")
 router = APIRouter(prefix="/api/topups")
@@ -63,10 +63,7 @@ async def create_topup(data: TopupIn, key: IdempotencyKey, response: Response) -
                 )
             )
             if topup.amount_cents != data.amount_cents:
-                raise HTTPException(
-                    409,
-                    {"code": "idempotency_key_reused", "message": "Ключ использован с другой суммой"},
-                )
+                raise key_reused()
     if topup.status == "creating":
         await register_at_operator(topup)
     return await get_topup(topup.id)

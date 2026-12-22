@@ -50,6 +50,8 @@ async def operator_webhook(
     except ValidationError:
         raise await reject(422, "invalid_payload") from None
 
+    # До обращения к базе: если она недоступна, след вебхука остаётся хотя бы в логе.
+    log.info("webhook %s for %s received", payload.event_id, payload.payment.id)
     failure = None
     async with Session.begin() as session:
         # Одновременный повтор ждёт здесь, пока первая доставка не закоммитит результат.
@@ -76,8 +78,10 @@ async def operator_webhook(
             try:
                 async with session.begin_nested():
                     result = await apply_operation(session, payload.payment, "webhook")
-            except Exception as exc:  # событие остаётся с result='error', повтор обработает заново
-                failure = exc
+            except Exception as exc:
+                if getattr(exc, "connection_invalidated", False):
+                    raise  # соединения нет, коммитить событие негде
+                failure = exc  # событие останется с result='error', повтор обработает его заново
             else:
                 await session.execute(
                     update(WebhookEvent).where(WebhookEvent.id == event_pk).values(result=result)

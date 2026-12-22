@@ -92,6 +92,16 @@ async def test_unknown_outcome_keeps_topup_open_until_webhook(isolated, broken_o
     await assert_money(10000, 1)
 
 
+async def test_retry_after_unknown_outcome_registers_the_same_topup(isolated, broken_operator):
+    broken_operator.code, broken_operator.before_reply = None, None
+    headers = key()
+    first = await create(isolated, headers)
+    broken_operator.code = 201
+    second = await create(isolated, headers)
+    assert (first.json()["status"], second.json()["status"]) == ("creating", "pending")
+    assert (second.status_code, second.json()["id"]) == (200, first.json()["id"])
+
+
 async def test_operator_refusal_fails_topup(isolated, broken_operator):
     broken_operator.code, broken_operator.before_reply = 422, None
     topup = (await create(isolated)).json()

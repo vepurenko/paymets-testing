@@ -48,6 +48,13 @@ async def test_concurrent_webhooks_credit_once(client, operator):
         await assert_money(100 * attempt, attempt)
 
 
+async def test_concurrent_credits_of_different_topups_are_all_counted(client, operator):
+    for attempt in range(1, 6):
+        topups = [await silent_topup(client, operator, 100) for _ in range(10)]
+        await asyncio.gather(*(send_webhook(client, event_for(topup)) for topup in topups))
+        await assert_money(1000 * attempt, 10 * attempt)
+
+
 async def test_declined_payment_marks_topup_failed(client, operator):
     topup = await silent_topup(client, operator)
     response = await send_webhook(client, event_for(topup, status="failed"))

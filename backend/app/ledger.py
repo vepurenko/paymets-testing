@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Account, LedgerEntry, Topup
+from app.models import Account, LedgerEntry, Order, Topup
 from app.operator_client import OperatorPayment
 
 CREDITED = "credited"
@@ -101,3 +101,43 @@ async def credit_topup(session: AsyncSession, operator_payment_id: str, source: 
     topup.credited_at = func.now()
     topup.recovered_by_reconciliation = source == "reconciliation"
     return CREDITED
+
+
+async def pay_order(
+    session: AsyncSession, account_id: int, idempotency_key: uuid.UUID, amount_cents: int
+) -> tuple[Order, bool]:
+    """Создаёт заказ сразу с итоговым статусом. Второе значение — создан ли он этим вызовом."""
+    # Счёт блокируем до вставки заказа: внешний ключ берёт на счёт KEY SHARE,
+    # и два заказа, вставленные раньше блокировки, ждали бы друг друга.
+    account = await lock_account(session, account_id)
+    existing = await session.scalar(
+        select(Order).where(
+            Order.account_id == account_id, Order.idempotency_key == idempotency_key
+        )
+    )
+    if existing is not None:
+        return existing, False
+
+    paid = account.balance_cents >= amount_cents
+    order = Order(
+        id=uuid.uuid4(),
+        account_id=account_id,
+        idempotency_key=idempotency_key,
+        amount_cents=amount_cents,
+        status="paid" if paid else "rejected",
+        reject_reason=None if paid else "insufficient_funds",
+    )
+    session.add(order)
+    if paid:
+        session.add(
+            LedgerEntry(
+                account_id=account_id,
+                kind="order_payment",
+                source="order_payment",
+                ref_id=str(order.id),
+                amount_cents=-amount_cents,
+            )
+        )
+        account.balance_cents -= amount_cents
+    await session.flush()
+    return order, True

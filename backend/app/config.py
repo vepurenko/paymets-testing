@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,7 +9,7 @@ class Settings(BaseSettings):
     database_url: str
     operator_url: str
     webhook_callback_url: str
-    webhook_secret: str
+    webhook_secret: str = Field(min_length=1)
     reconcile_interval_seconds: int = 60
     # Сумма pool_size + max_overflow по всем процессам должна быть меньше max_connections PostgreSQL.
     db_pool_size: int = 5

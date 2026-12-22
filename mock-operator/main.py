@@ -34,7 +34,7 @@ CLAIM_SECONDS = 15
 class Config(BaseSettings):
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
     operator_database_url: str
-    webhook_secret: str
+    webhook_secret: str = Field(min_length=1)
 
 
 config = Config()
