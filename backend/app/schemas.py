@@ -24,3 +24,50 @@ class TopupOut(BaseModel):
     recovered_by_reconciliation: bool
     created_at: datetime
     credited_at: datetime | None
+
+
+class OrderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    amount_cents: int
+    status: str
+    reject_reason: str | None
+    created_at: datetime
+
+
+class LedgerEntryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    kind: str
+    source: str
+    ref_id: str
+    amount_cents: int
+    created_at: datetime
+
+
+class HistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    balance_cents: int
+    topups: list[TopupOut]
+    orders: list[OrderOut]
+    ledger: list[LedgerEntryOut]
+
+
+class RunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    trigger: str
+    status: str
+    started_at: datetime
+    finished_at: datetime | None
+    fetched_count: int
+    recovered_count: int
+    unmatched_count: int
+    errors_count: int
+    error: str | None
+
+
+class ReconciliationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    runs: list[RunOut]
+    recovered_topups: list[TopupOut]
