@@ -13,8 +13,11 @@ id=$(field id <<<"$topup")
 payment=$(field operator_payment_id <<<"$topup")
 echo "Пополнение $id создано, оператор теряет вебхук"
 
-# Если таймер успел раньше кнопки (409 или уже восстановлено), итог тот же.
-post "$API/api/reconciliation/runs" '{}' >/dev/null 2>&1 || true
+# 409 означает, что идёт сверка по таймеру: она могла прочитать список раньше, поэтому повторяем.
+for _ in 1 2 3 4 5; do
+  post "$API/api/reconciliation/runs" '{}' >/dev/null 2>&1 && break
+  sleep 1
+done
 wait_status "$id" credited
 expect "восстановлено сверкой" "$(topup_field "$id" recovered_by_reconciliation)" true
 expect "баланс после сверки" "$(balance)" $((before + 10000))

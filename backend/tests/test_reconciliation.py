@@ -171,6 +171,39 @@ async def test_topup_never_created_at_operator_is_closed(client, monkeypatch):
     await assert_money(500, 1)
 
 
+async def test_creating_topup_is_not_closed_when_run_had_errors(client, operator):
+    stuck = await silent_topup(client, operator, 100)
+    old = await add_topup(timedelta(minutes=6))
+    async with Session() as session:
+        await session.execute(
+            text("SELECT 1 FROM topups WHERE id = :id FOR UPDATE"), {"id": stuck["id"]}
+        )
+        assert (await reconcile(client))["errors_count"] == 1
+    assert (await get_topup(client, old))["status"] == "creating"
+
+
+async def test_window_covers_downtime_since_last_clean_run(monkeypatch):
+    windows = []
+
+    async def empty_page(created_from, after):
+        windows.append(datetime.now(timezone.utc) - created_from)
+        return PaymentPage(items=[], next_after=None)
+
+    monkeypatch.setattr(operator_client, "list_payments", empty_page)
+    # Открытых пополнений нет, но с последней чистой сверки прошло 3 дня.
+    async with Session.begin() as session:
+        await session.execute(
+            text(
+                "INSERT INTO reconciliation_runs (trigger, status, started_at, errors_count) VALUES "
+                "('timer', 'completed', now() - interval '3 days', 0), "
+                "('timer', 'completed', now() - interval '2 days', 1), "
+                "('timer', 'failed', now() - interval '2 days', 0)"
+            )
+        )
+    await run_reconciliation("timer")
+    assert [window.days for window in windows] == [3]
+
+
 async def test_window_covers_oldest_open_topup(monkeypatch):
     windows = []
 

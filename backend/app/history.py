@@ -12,6 +12,8 @@ LIMIT = 50
 @router.get("/api/history")
 async def get_history() -> HistoryOut:
     async with Session() as session:
+        # Один снимок на все запросы, иначе баланс может разойтись с показанным журналом.
+        await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
 
         async def latest(model, order_column):
             rows = await session.scalars(

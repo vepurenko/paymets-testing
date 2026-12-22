@@ -19,12 +19,18 @@ router = APIRouter(prefix="/api/reconciliation")
 
 LOCK_KEY = 20261222
 
-# Окно всегда начинается не позже самого старого незавершённого пополнения,
-# поэтому простой любой длины не оставляет пропусков. 5 минут — запас на расхождение часов.
+# Окно начинается не позже последней сверки без ошибок и самого старого незавершённого
+# пополнения, поэтому простой любой длины не оставляет пропусков. Одних незавершённых мало:
+# деньги могут прийти и по failed-пополнению. 5 минут — запас на расхождение часов.
 WINDOW_START = text("""
     SELECT least(
         now() - interval '24 hours',
-        (SELECT min(created_at) FROM topups WHERE status IN ('creating', 'pending'))
+        (SELECT min(created_at) FROM topups WHERE status IN ('creating', 'pending')),
+        coalesce(
+            (SELECT max(started_at) FROM reconciliation_runs
+             WHERE status = 'completed' AND errors_count = 0),
+            (SELECT min(created_at) FROM topups)
+        )
     ) - interval '5 minutes'
 """)
 
@@ -44,8 +50,9 @@ async def run_reconciliation(trigger: str) -> ReconciliationRun | None:
             try:
                 await connection.execute(select(func.pg_advisory_unlock(LOCK_KEY)))
             except Exception:
+                # Сервер снимет блокировку сам, когда соединение закроется.
+                log.exception("advisory unlock failed, closing the connection")
                 await connection.invalidate()
-                raise
     async with Session() as session:
         return await session.get_one(ReconciliationRun, run_id)
 
@@ -116,6 +123,7 @@ async def _process_page(operations: list[OperatorPayment], counts: dict[str, int
             log.info("reconciliation: recovered %s", operation.id)
         elif result in (UNKNOWN_OPERATION, MISMATCH):
             counts["unmatched_count"] += 1
+            log.warning("reconciliation: %s for operation %s", result, operation.id)
 
 
 async def _close_never_created(started_at: datetime) -> None:
