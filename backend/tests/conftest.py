@@ -1,4 +1,5 @@
 import asyncio
+import itertools
 import os
 import re
 import signal
@@ -38,46 +39,74 @@ def free_port() -> int:
         return sock.getsockname()[1]
 
 
+class RoundRobin(httpx.AsyncHTTPTransport):
+    """Чередует запросы между процессами приложения, как балансировщик."""
+
+    def __init__(self, ports: list[int]):
+        super().__init__(limits=httpx.Limits(max_connections=100))
+        self.ports = itertools.cycle(ports)
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        request.url = request.url.copy_with(port=next(self.ports))
+        return await super().handle_async_request(request)
+
+
 class AppServer:
-    """Настоящий uvicorn с двумя воркерами: блокировки и гонки между процессами реальны."""
+    """Два процесса uvicorn: блокировки и гонки между процессами реальны.
+
+    Не --workers 2: на Windows воркеры делят сокет, и часть соединений зависает.
+    """
 
     def __init__(self, operator_url: str | None = None):
-        self.port = free_port()
-        self.url = f"http://{APP_HOST}:{self.port}"
+        self.ports = [free_port(), free_port()]
+        self.url = f"http://{APP_HOST}:{self.ports[0]}"
         self.webhook_url = f"{self.url}/api/webhooks/operator"
         self.env = os.environ | {
             "WEBHOOK_CALLBACK_URL": self.webhook_url,
             "OPERATOR_URL": operator_url or settings.operator_url,
         }
-        self.process: subprocess.Popen | None = None
+        self.processes: list[subprocess.Popen] = []
+
+    def client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=self.url, timeout=30, transport=RoundRobin(self.ports)
+        )
 
     def start(self) -> None:
-        self.process = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", APP_HOST]
-            + ["--port", str(self.port), "--workers", "2", "--log-level", "warning"],
-            cwd=BACKEND_DIR,
-            env=self.env,
-            start_new_session=True,
-        )
+        self.processes = [
+            subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "app.main:app", "--host", APP_HOST]
+                + ["--port", str(port), "--log-level", "warning"],
+                cwd=BACKEND_DIR,
+                env=self.env,
+                start_new_session=True,
+            )
+            for port in self.ports
+        ]
         deadline = time.monotonic() + 30
-        while time.monotonic() < deadline:
-            try:
-                if httpx.get(f"{self.url}/api/health", timeout=2).status_code == 200:
-                    return
-            except httpx.TransportError:
-                time.sleep(0.1)
-        self.kill()
-        raise RuntimeError("приложение не поднялось за 30 секунд")
+        for port in self.ports:
+            while True:
+                try:
+                    httpx.get(f"http://{APP_HOST}:{port}/api/health", timeout=2).raise_for_status()
+                    break
+                except httpx.HTTPError:
+                    if time.monotonic() > deadline:
+                        self.kill()
+                        raise RuntimeError("приложение не поднялось за 30 секунд") from None
+                    time.sleep(0.1)
 
     def kill(self) -> None:
-        """Аварийная остановка вместе с воркерами, без graceful shutdown."""
-        if sys.platform == "win32":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(self.process.pid)], capture_output=True
-            )
-        else:
-            os.killpg(self.process.pid, signal.SIGKILL)
-        self.process.wait()
+        """Аварийная остановка без graceful shutdown. Повторный вызов безопасен."""
+        for process in self.processes:
+            if sys.platform == "win32":
+                # python.exe в venv — обёртка, поэтому снимаем дерево процессов.
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True
+                )
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+        self.processes = []
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -95,8 +124,7 @@ def server(schema):
 
 @pytest.fixture(scope="session")
 async def client(server):
-    limits = httpx.Limits(max_connections=100)
-    async with httpx.AsyncClient(base_url=server.url, timeout=30, limits=limits) as http:
+    async with server.client() as http:
         yield http
 
 
@@ -140,3 +168,12 @@ async def wait_for(check, timeout: float = 15):
             return result
         await asyncio.sleep(0.05)
     raise AssertionError("условие не выполнено за отведённое время")
+
+
+@pytest.fixture
+async def operator():
+    """Настоящий мок оператора; после теста возвращается в обычный режим."""
+    async with httpx.AsyncClient(base_url=settings.operator_url, timeout=10) as http:
+        await http.put("/admin/settings", json={})
+        yield http
+        await http.put("/admin/settings", json={})

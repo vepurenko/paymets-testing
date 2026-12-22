@@ -22,7 +22,7 @@
 - Окружение: `uv venv --python 3.12 .venv`, затем `uv pip install -r backend/requirements.txt -r mock-operator/requirements.txt`
 - Адреса и пароли читаются из `.env` в корне (образец — `.env.example`). Перед запуском: `export PYTHONUTF8=1`
 - `python` в PATH — заглушка Microsoft Store и зависает, всегда используй `../.venv/Scripts/python.exe`
-- Из `backend/`: `-m alembic upgrade head`, `-m uvicorn app.main:app --port 8000 --workers 2`, `-m app.reconciler`, `-m pytest -q`
+- Из `backend/`: `-m alembic upgrade head`, `-m uvicorn app.main:app --port 8000` (без `--workers`: на Windows часть соединений зависает), `-m app.reconciler`, `-m pytest -q`
 - Из `mock-operator/`: `-m uvicorn main:app --port 8001`
 
 ## Инварианты денег (нарушать нельзя)
